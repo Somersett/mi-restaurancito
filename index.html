@@ -501,10 +501,10 @@ body.playing #tc{display:block}
 #tc .tpause b{font-size:17px;letter-spacing:-1px}
 #tc .tfull{top:66px;display:none}
 body.canfs #tc .tfull{display:flex}
-#tc .stk{position:absolute;left:0;top:0;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;box-sizing:border-box;
-  border:3px solid rgba(255,244,220,.5);background:radial-gradient(circle,rgba(255,244,220,.05),rgba(255,244,220,.2));opacity:.5;pointer-events:none}
+#tc .stk{position:absolute;left:0;top:0;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;box-sizing:border-box;
+  border:3px solid rgba(255,244,220,.5);background:radial-gradient(circle,rgba(255,244,220,.05),rgba(255,244,220,.2));opacity:.75;pointer-events:none}
 #tc .stk.on{opacity:1}
-#tc .stk i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;box-sizing:border-box;
+#tc .stk i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;box-sizing:border-box;
   background:#fff4dc;border:3px solid #3b2418;box-shadow:0 3px 0 #3b2418}
 #rot{display:none}
 body.touch.portrait #rot{display:flex;position:fixed;inset:0;z-index:40;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;
@@ -4208,13 +4208,13 @@ function gshopHTML(){
 // Palanca a la izquierda para caminar y botones a la derecha. Los botones "oprimen" las mismas teclas del teclado
 // (keys y pressed), así que el chef, la nevera y el cooperativo funcionan igual que en el computador.
 const TC={on:false,port:null,fs:null,fsTried:false,stick:null,sx:0,sy:0,dir:'',btn:new Map(),fullId:null,el:null,base:null,knob:null};
-const STICK_R=46;
+const STICK_R=46,STICK_GRAB=95; // la palanca está quieta; se agarra tocando a menos de STICK_GRAB px de su centro
 function vKey(k,down){if(down){if(!keys[k])pressed[k]=true;keys[k]=true;}else keys[k]=false;}
 // las teclas que nombran los menús, con el nombre del botón de la pantalla
 function touchKbd(k){const m={E:['A','tka'],ESPACIO:['B','tkb'],Q:['Soltar',''],Tab:['Mano',''],P:['II',''],Esc:['II','']}[k];
   return m?'<kbd class="tkey '+m[1]+'">'+m[0]+'</kbd>':'';}
 function touchGuideHTML(){
-  return '<div class="box kgrid">'+[['<kbd class="tkey">Palanca</kbd>','Caminar: pon el pulgar en la mitad izquierda de la pantalla y deslízalo'],
+  return '<div class="box kgrid">'+[['<kbd class="tkey">Palanca</kbd>','Caminar: pon el pulgar en la palanca de abajo a la izquierda y muévelo'],
     [kbd('E'),'Tomar, dejar, entregar, abrir la nevera y sacar la basura'],[kbd('ESPACIO'),'Cortar, voltear, montar, mezclar y limpiar'],
     [kbd('Q'),'Soltar lo que tienes en la mano'],[kbd('Tab'),'Cambiar de mano'],
     [kbd('P'),'Pausa'],['<kbd class="tkey">Tocar</kbd>','Arriba, toca la mano que quieres usar. En la nevera, toca lo que quieres sacar']].map(([k,d])=>'<div class="k">'+k+'</div><div class="d">'+d+'</div>').join('')+'</div>'+
@@ -4237,10 +4237,11 @@ function touchGame(p){
   if(p.y<22&&p.x>=107&&p.x<168){pressed['Digit'+(clamp(Math.floor((p.x-107)/20),0,2)+1)]=true;return true;}
   return false;
 }
-// la palanca aparece donde pongas el pulgar y lo sigue; camina en 8 direcciones (las rectas son más anchas)
+// la palanca está fija abajo a la izquierda; camina en 8 direcciones (las rectas son más anchas)
 function stickDraw(dx,dy){TC.base.style.transform='translate('+TC.sx+'px,'+TC.sy+'px)';const d=Math.hypot(dx,dy),k=d>STICK_R?STICK_R/d:1;
   TC.knob.style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';}
-function stickRest(){const g=(innerWidth-cv.getBoundingClientRect().width)/2;TC.sx=Math.max(62,g/2);TC.sy=innerHeight-Math.max(70,Math.min(110,innerHeight*.22));stickDraw(0,0);}
+function stickRest(){const g=(innerWidth-cv.getBoundingClientRect().width)/2;TC.sx=Math.max(70,g/2);TC.sy=innerHeight-82;stickDraw(0,0);}
+function stickAt(x,y){const dx=x-TC.sx,dy=y-TC.sy;stickDraw(dx,dy);stickSet(stickDir(dx,dy));}
 function stickDir(dx,dy){const d=Math.hypot(dx,dy);if(d<12)return '';let s='';if(dx>d*.5)s+='D';if(dx<-d*.5)s+='A';if(dy>d*.5)s+='S';if(dy<-d*.5)s+='W';return s;}
 function stickSet(dir){if(dir===TC.dir)return;TC.dir=dir;for(const c of 'WASD')vKey('Key'+c,dir.includes(c));}
 function touchDown(e){
@@ -4249,16 +4250,23 @@ function touchDown(e){
   if(b){TC.btn.set(e.pointerId,b);vKey(b.dataset.k,true);b.classList.add('on');return;}
   if(t.closest&&t.closest('.tfull')){TC.fullId=e.pointerId;return;} // se prende al soltar (así lo permite el navegador)
   if(touchGame(touchToGame(e.clientX,e.clientY)))return;
-  if(TC.stick===null&&e.clientX<innerWidth*.5){TC.stick=e.pointerId;TC.sx=e.clientX;TC.sy=e.clientY;TC.base.classList.add('on');stickDraw(0,0);}
+  if(TC.stick===null&&Math.hypot(e.clientX-TC.sx,e.clientY-TC.sy)<STICK_GRAB){TC.stick=e.pointerId;TC.base.classList.add('on');stickAt(e.clientX,e.clientY);}
 }
-function touchMove(e){if(e.pointerId!==TC.stick)return;e.preventDefault();
-  let dx=e.clientX-TC.sx,dy=e.clientY-TC.sy;const d=Math.hypot(dx,dy);
-  if(d>STICK_R){TC.sx+=dx*(1-STICK_R/d);TC.sy+=dy*(1-STICK_R/d);dx=e.clientX-TC.sx;dy=e.clientY-TC.sy;}
-  stickDraw(dx,dy);stickSet(stickDir(dx,dy));}
+function touchMove(e){if(e.pointerId!==TC.stick)return;e.preventDefault();stickAt(e.clientX,e.clientY);}
 function touchUp(e){const b=TC.btn.get(e.pointerId);
   if(b){TC.btn.delete(e.pointerId);vKey(b.dataset.k,false);b.classList.remove('on');}
   if(e.pointerId===TC.stick){TC.stick=null;stickSet('');TC.base.classList.remove('on');stickRest();}
   if(e.pointerId===TC.fullId){TC.fullId=null;if(e.type==='pointerup')goFull();}}
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// un audio mudo de medio segundo (solo para iPhones viejos: hace que el juego cuente como "con sonido")
+function silentWav(){const n=4000,b=new ArrayBuffer(44+n),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+  s(0,'RIFF');v.setUint32(4,36+n,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);s(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
+function touchAudio(){initAudio();
+  if(AC&&AC.state!=='running'){try{const r=AC.resume();if(r&&r.catch)r.catch(()=>{});}catch(e){}} // también si el iPhone lo dejó "interrumpido"
+  if(IOS&&!navigator.audioSession){if(TC.snd===undefined){try{TC.snd=new Audio(silentWav());TC.snd.loop=true;}catch(e){TC.snd=null;}}
+    if(TC.snd&&TC.snd.paused){const p=TC.snd.play();if(p&&p.catch)p.catch(()=>{});}}}
 function touchRelease(){for(const [,b] of TC.btn){vKey(b.dataset.k,false);b.classList.remove('on');}TC.btn.clear();
   TC.stick=null;TC.fullId=null;TC.base.classList.remove('on');stickSet('');stickRest();}
 // cada cuadro: los controles solo se ven jugando; con el teléfono parado sale el aviso de girarlo y el día se pausa
@@ -4286,8 +4294,12 @@ function touchSetup(){
   el.addEventListener('pointerdown',touchDown);el.addEventListener('pointermove',touchMove);
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,touchUp);
   el.addEventListener('contextmenu',e=>e.preventDefault());
-  // el sonido y la pantalla completa solo se pueden prender con un toque
-  addEventListener('touchend',()=>{initAudio();if(!TC.fsTried){TC.fsTried=true;goFull();}},{passive:true});
+  // el sonido y la pantalla completa solo se pueden prender con un toque. En el iPhone el juego se declara "con sonido";
+  // si no, el botón de silencio lo calla (iOS 17 o más nuevo: audioSession; los anteriores: el audio mudo de touchAudio)
+  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+  addEventListener('touchend',()=>{touchAudio();if(!TC.fsTried){TC.fsTried=true;goFull();}},{passive:true});
+  addEventListener('click',touchAudio);
+  addEventListener('resize',()=>{if(TC.stick===null)stickRest();});
   document.addEventListener('gesturestart',e=>e.preventDefault()); // sin zoom con dos dedos (iPhone)
   addEventListener('orientationchange',()=>setTimeout(fit,300));
   document.addEventListener('focusout',()=>setTimeout(fit,300)); // al cerrar el teclado del teléfono
